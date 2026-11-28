@@ -58,16 +58,20 @@ function create(opts){
   const cv=opts.canvas,ctx=cv.getContext('2d');
   const canThrow=opts.canThrow||(()=>true);
   const onLand=opts.onLand||(()=>{});
-  let W=600,DPR=1,C=300,K=1,boardCache=null;
+  let W=600,DPR=1,C=300,K=300/R_FRAME,boardCache=null,sized=false;
   let darts=[];            // 已插在靶上的鏢 {x,y,tone}（mm）
   let flights=[];          // 飛行中的鏢 {x,y,t0,local,tone}
   let aim=null,pressed=false,isTouch=false,pointerId=null,samples=[],hist=[];
   let liveP=null,lastP=null,lastPAt=0;   // 甩出中的即時力道、上一鏢力道（畫在準星旁的力道計）
 
+  // 依實際顯示寬度與螢幕像素密度重設畫布解析度。
+  // 畫布在隱藏狀態（display:none）建立時寬度為 0，必須等顯示後再量，否則會被放大成模糊的小圖。
   function resize(){
     const box=cv.getBoundingClientRect();
-    DPR=Math.min(window.devicePixelRatio||1,2.5);
-    W=Math.max(200,Math.round(box.width));
+    if(box.width<10)return;
+    const dpr=Math.min(window.devicePixelRatio||1,2.5),w=Math.round(box.width);
+    if(sized&&w===W&&dpr===DPR)return;sized=true;
+    DPR=dpr;W=w;
     cv.width=Math.round(W*DPR);cv.height=Math.round(W*DPR);
     ctx.setTransform(DPR,0,0,DPR,0,0);
     C=W/2;K=(W/2)/R_FRAME;boardCache=null;
@@ -300,6 +304,7 @@ function create(opts){
   }
 
   window.addEventListener('resize',resize);
+  if(typeof ResizeObserver==='function')new ResizeObserver(()=>resize()).observe(cv);
   resize();requestAnimationFrame(frame);
 
   return {
