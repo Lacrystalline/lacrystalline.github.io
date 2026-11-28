@@ -71,6 +71,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-grad
 /* 擲鏢回饋：力道計與方向 */
 .coach{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;padding:10px 6px 2px;font-size:.76rem;color:var(--mute)}
 .gauge{position:relative;height:10px;border-radius:999px;background:linear-gradient(90deg,rgba(127,211,214,.18),rgba(127,211,214,.4) 45.8%,rgba(216,184,122,.95) 45.8%,rgba(216,184,122,.95) 54.2%,rgba(229,154,143,.4) 54.2%,rgba(229,154,143,.6))}
+.gauge.hard{background:linear-gradient(90deg,rgba(127,211,214,.18),rgba(127,211,214,.4) 48.75%,rgba(216,184,122,.95) 48.75%,rgba(216,184,122,.95) 51.25%,rgba(229,154,143,.4) 51.25%,rgba(229,154,143,.6))}
 .gauge .mk{position:absolute;top:-4px;width:3px;height:18px;border-radius:2px;background:var(--mist);transform:translateX(-50%);transition:left .25s}
 .gauge .mk.old{background:rgba(232,237,242,.28);width:2px}
 .gauge .mk.live{background:var(--gold);box-shadow:0 0 8px rgba(216,184,122,.9);transition:none}
@@ -87,6 +88,13 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-grad
 .panel+.panel{margin-top:14px}
 .panel h2{font-family:var(--serif);font-weight:500;font-size:1.25rem;letter-spacing:.1em;display:flex;align-items:baseline;gap:8px}
 .panel h2 em{font-size:.8rem;color:var(--crys-dim)}
+.diff{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px auto 0;font-size:.8rem;color:var(--mute)}
+.diff button{padding:5px 14px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--mute);font-family:var(--tc);font-size:.8rem;letter-spacing:.08em;cursor:pointer}
+.diff button.on{color:var(--ink);background:var(--crys);border-color:var(--crys)}
+.diff button.on[data-d="hard"]{background:var(--gold);border-color:var(--gold)}
+.diff button:disabled{opacity:.45;cursor:not-allowed}
+.diff-note{text-align:center;font-size:.74rem;color:var(--crys-dim);margin-top:4px;min-height:1.1em}
+.lb .md{display:inline-block;margin-left:4px;padding:0 5px;border:1px solid var(--gold);border-radius:3px;color:var(--gold);font-size:.62rem;letter-spacing:.05em}
 .tabs{display:flex;gap:6px;margin:8px 0 10px}
 .tab{flex:1;padding:6px 0;border:1px solid var(--line);border-radius:999px;background:none;color:var(--mute);font-family:var(--tc);font-size:.8rem;letter-spacing:.08em;cursor:pointer}
 .tab.on{color:var(--ink);background:var(--crys);border-color:var(--crys)}
@@ -135,6 +143,8 @@ ol.lb li.empty{display:block;border:0;color:var(--mute);font-size:.82rem;padding
     <h1>水晶飛鏢</h1>
     <div class="sub">八回合・每回合三鏢，24 鏢累計最高分</div>
     <div class="modes"><span class="on">單人 COUNT-UP</span><a href="match.html">多人對戰 →</a></div>
+    <div class="diff" id="diff"><span>難度</span><button type="button" data-d="normal">一般</button><button type="button" data-d="hard">挑戰</button></div>
+    <div class="diff-note" id="diffNote"></div>
   </header>
 
   <div class="idcard" id="idcard"><span>正在確認來店身分…</span></div>
@@ -161,7 +171,7 @@ ol.lb li.empty{display:block;border:0;color:var(--mute);font-size:.82rem;padding
 
     <aside>
       <div class="panel">
-        <h2>水晶榜 <em>Leaderboard</em></h2>
+        <h2>水晶榜 <em id="lbMode">Leaderboard</em></h2>
         <div class="tabs"><button class="tab on" data-scope="tonight">今晚</button><button class="tab" data-scope="all">歷代</button></div>
         <ol class="lb" id="lb"><li class="empty">載入中…</li></ol>
       </div>
@@ -173,6 +183,7 @@ ol.lb li.empty{display:block;border:0;color:var(--mute);font-size:.82rem;padding
         <h2>規則 <em>Rules</em></h2>
         <p>COUNT-UP：8 回合 × 3 鏢，共 24 鏢累計。外圈窄環 <b>雙倍</b>、內圈窄環 <b>三倍</b>，紅心內外皆 <b>50</b>（軟式飛鏢 Fat Bull）。</p>
         <p>單回合成就：<b>TON 80</b>（180）、<b>HAT TRICK</b>（三鏢紅心）、<b>THREE IN A BED</b>（同一個三倍區三鏢）、<b>HIGH TON</b>（151–179）、<b>LOW TON</b>（100–150）。</p>
+        <p>難度：<b>一般</b> 力道有較寬的「剛好」區、落點較穩；<b>挑戰</b> 沒有完美區，力道與方向的偏差全數反映在落點上，瞄準晃動也較大。兩種難度分開排行。</p>
         <p>成績以點餐時登錄的 <b>旅者名稱＋伺服器</b> 記錄，與本桌號碼牌綁定；未帶位時為練習模式，不列入水晶榜。</p>
       </div>
     </aside>
@@ -181,7 +192,7 @@ ol.lb li.empty{display:block;border:0;color:var(--mute);font-size:.82rem;padding
 
 <div class="modal" id="result">
   <div class="card">
-    <div class="ey">Count-Up Result</div>
+    <div class="ey" id="rEy">Count-Up Result</div>
     <div class="big" id="rScore">0</div>
     <div class="stats" id="rStats"></div>
     <div class="awards" id="rAwards"></div>
@@ -195,7 +206,7 @@ ol.lb li.empty{display:block;border:0;color:var(--mute);font-size:.82rem;padding
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="engine.js?v=7"></script>
+<script src="engine.js?v=8"></script>
 <script>
 (()=>{
 'use strict';
@@ -204,7 +215,10 @@ const SUPABASE_URL="https://idqysanzhafayovieqig.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_h-0u9bNzU_cqyVah3QTmKg_pIScFn5T";
 const VISIT_STORAGE_KEY="la_crystalline_active_visit_v1";
 const VISIT_BACKUP_KEY="la_crystalline_active_visit_backup_v1";
-const MODE="countup";
+const DIFF_KEY="la_crystalline_darts_difficulty";
+const MODE_OF={normal:"countup",hard:"countup_hard"};
+const DIFF_NAME={normal:"一般",hard:"挑戰"};
+let diff="normal";try{if(localStorage.getItem(DIFF_KEY)==="hard")diff="hard";}catch(e){}
 const ROUNDS=8,DARTS=ROUNDS*3;
 
 const $=id=>document.getElementById(id);
@@ -248,9 +262,9 @@ async function verifyIdentity(){
 }
 
 // ---------------- 擲鏢引擎（engine.js 共用） ----------------
-const game={throws:[],awards:[],busy:false,over:false};
+const game={throws:[],awards:[],busy:false,over:false,mode:MODE_OF[diff]};
 const eng=CrystalDarts.create({
-  canvas:$('board'),gaugeEl:$('gauge'),verdictEl:$('verdict'),flashEl:$('flash'),
+  canvas:$('board'),gaugeEl:$('gauge'),verdictEl:$('verdict'),flashEl:$('flash'),difficulty:diff,
   canThrow:()=>!game.busy&&!game.over,
   onLand:h=>land(h)
 });
@@ -272,6 +286,7 @@ function roundAward(r){
 // ---------------- 計分流程 ----------------
 function total(){return game.throws.reduce((a,h)=>a+pts(h),0);}
 function renderHud(){
+  renderDiff();
   const n=game.throws.length,round=Math.min(ROUNDS,Math.floor(n/3)+1),inRound=n%3,t=total();
   $('total').innerHTML=`${t}<small>平均 ${(n?t/n:0).toFixed(1)} / 鏢</small>`;
   $('roundLbl').innerHTML=game.over?'FINISH<span>24 鏢完成</span>':`ROUND ${round} / ${ROUNDS}<span>第 ${inRound+1} 鏢</span>`;
@@ -303,7 +318,7 @@ function land(h){
   if(n%3===0){game.busy=true;setTimeout(()=>{eng.clearDarts();renderHud();game.busy=false;},900+pause);}
 }
 function newGame(){
-  game.throws=[];game.awards=[];game.busy=false;game.over=false;
+  game.throws=[];game.awards=[];game.busy=false;game.over=false;game.mode=MODE_OF[diff];
   eng.clearDarts();eng.resetCoach();
   $('result').classList.remove('show');renderHud();
 }
@@ -316,7 +331,7 @@ async function submit(){
   submitting=true;$('rRetry').hidden=true;
   setStatus('正在記錄至水晶庭…','wait');
   try{
-    const {data,error}=await sb.rpc('darts_submit_score',{p_join_token:id.joinToken,p_member_token:id.memberToken,p_mode:MODE,p_throws:game.throws.map(h=>({s:h.s,m:h.m}))});
+    const {data,error}=await sb.rpc('darts_submit_score',{p_join_token:id.joinToken,p_member_token:id.memberToken,p_mode:game.mode,p_throws:game.throws.map(h=>({s:h.s,m:h.m}))});
     if(error)throw error;
     if(Number(data.score)!==total())console.warn('伺服器計分與本機不同',data.score,total());
     $('rScore').textContent=data.score;
@@ -332,6 +347,7 @@ const AWARD_NAME={ton80:'TON 80',hat_trick:'HAT TRICK',three_in_bed:'THREE IN A 
 function finish(){
   const t=total(),bulls=game.throws.filter(h=>h.s===25).length,tr=game.throws.filter(h=>h.m===3).length;
   $('rScore').textContent=t;
+  $('rEy').textContent=game.mode==='countup_hard'?'Count-Up Result · Challenge':'Count-Up Result';
   $('rStats').innerHTML=`<span>平均 ${(t/DARTS).toFixed(2)} / 鏢</span><span>紅心 ${bulls}</span><span>三倍 ${tr}</span>`;
   const cnt={};game.awards.forEach(k=>cnt[k]=(cnt[k]||0)+1);
   $('rAwards').innerHTML=Object.keys(AWARD_NAME).filter(k=>cnt[k]).map(k=>`<span>${AWARD_NAME[k]}${cnt[k]>1?' ×'+cnt[k]:''}</span>`).join('');
@@ -352,7 +368,7 @@ async function loadBoard(){
   const el=$('lb');
   if(!sb){el.innerHTML='<li class="empty">排行榜暫時無法載入。</li>';return;}
   try{
-    const {data,error}=await sb.rpc('darts_leaderboard',{p_scope:scope,p_limit:10});
+    const {data,error}=await sb.rpc('darts_leaderboard',{p_scope:scope,p_limit:10,p_mode:MODE_OF[diff]});
     if(error)throw error;
     if(!Array.isArray(data)||!data.length){el.innerHTML=`<li class="empty">${scope==='tonight'?'今晚還沒有人上榜，來搶頭香吧。':'尚無紀錄。'}</li>`;return;}
     el.innerHTML=data.map(r=>{
@@ -372,12 +388,26 @@ async function loadMine(){
     const fmt=s=>{try{return new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(s));}catch(e){return '';}};
     el.innerHTML=rec.slice(0,10).map((r,i)=>{
       const a=r.awards||{},tags=[a.ton80&&'T80',a.hat_trick&&'HT×'+a.hat_trick].filter(Boolean).join(' ');
-      return `<li><span class="r">${rec.length-i}</span><span class="n">${fmt(r.at)}<small>紅心 ${r.bulls}・三倍 ${r.trebles}${tags?'・'+tags:''}</small></span><span class="s">${r.score}</span></li>`;
+      return `<li><span class="r">${rec.length-i}</span><span class="n">${fmt(r.at)}${r.mode==='countup_hard'?'<span class="md">挑戰</span>':''}<small>紅心 ${r.bulls}・三倍 ${r.trebles}${tags?'・'+tags:''}</small></span><span class="s">${r.score}</span></li>`;
     }).join('');
   }catch(e){console.warn(e);}
 }
 
+// ---------------- 難度 ----------------
+function renderDiff(){
+  const locked=game.throws.length>0&&!game.over;
+  document.querySelectorAll('#diff button').forEach(b=>{b.classList.toggle('on',b.dataset.d===diff);b.disabled=locked&&b.dataset.d!==diff;});
+  $('diffNote').textContent=locked?'這局打完後才能切換難度':(diff==='hard'?'挑戰：沒有完美區，偏差全反映在落點':'一般：力道有「剛好」區，適合輕鬆玩');
+  $('lbMode').textContent=diff==='hard'?'挑戰難度':'一般難度';
+}
+document.querySelectorAll('#diff button').forEach(b=>b.addEventListener('click',()=>{
+  const d=b.dataset.d;if(d===diff||(game.throws.length>0&&!game.over))return;
+  diff=d;try{localStorage.setItem(DIFF_KEY,d);}catch(e){}
+  eng.setDifficulty(d);newGame();renderDiff();loadBoard();
+}));
+
 // ---------------- 啟動 ----------------
+renderDiff();
 renderHud();
 verifyIdentity();loadBoard();
 setInterval(()=>{if(!document.hidden)loadBoard();},30000);

@@ -12,7 +12,8 @@ const R_BULL=6.35,R_OBULL=15.9,R_T_IN=99,R_T_OUT=107,R_D_IN=162,R_D_OUT=170,R_FR
 const TUNING={
   IDEAL_TOUCH:0.75,  // 手機理想甩出速度（px/ms）：實機回饋「都偏輕」→ 由 1.2 下修
   IDEAL_MOUSE:1.05,  // 滑鼠理想甩出速度（px/ms）：同比例下修
-  POWER_GAIN:0.5,    // 力道 = log2(實際/理想)×此值；快一倍或慢一半都只算 ±50%，手感差一點不會飄太遠
+  POWER_CURVE:'log', // 'log'：力道 = log2(實際/理想)×POWER_GAIN；'linear'：力道 =（實際−理想）/理想
+  POWER_GAIN:0.5,    // 快一倍或慢一半都只算 ±50%，手感差一點不會飄太遠
   MIN_SPEED:0.35,    // 甩出峰值低於此速度 = 沒有擲出（取消）
   AIM_SPEED:0.25,    // 低於此速度的移動視為瞄準
   FLICK_WINDOW:180,  // 放手前多少毫秒內找甩出的峰值速度
@@ -24,6 +25,13 @@ const TUNING={
   NOISE_MM:2.2,      // 每鏢不可控的微小誤差（mm）
   TOUCH_LIFT:64      // 觸控時準星在指尖上方（px），避免被手指擋住
 };
+// 難度：normal = 上面的娛樂取向；hard = 上線初版的精準度（無完美區、力道線性、晃動與誤差較大），
+// 甩出速度沿用校正後的理想值，難在「穩」而不是難在「甩不夠快」。
+const DIFFICULTY={
+  normal:{},
+  hard:{POWER_CURVE:'linear',POWER_DEAD:0,ANGLE_DEAD:0,POWER_MM:110,ANGLE_MM:130,SWAY_MM:10,NOISE_MM:3}
+};
+const OK_BAND=0.03;  // 無完美區時，力道誤差 ±3% 內仍顯示「剛好」
 
 function hitTestMM(x,y){
   const r=Math.hypot(x,y);
@@ -58,6 +66,8 @@ function create(opts){
   const cv=opts.canvas,ctx=cv.getContext('2d');
   const canThrow=opts.canThrow||(()=>true);
   const onLand=opts.onLand||(()=>{});
+  const T=Object.assign({},TUNING,DIFFICULTY[opts.difficulty]||{});
+  if(opts.gaugeEl)opts.gaugeEl.classList.toggle('hard',opts.difficulty==='hard');
   let W=600,DPR=1,C=300,K=300/R_FRAME,boardCache=null,sized=false;
   let darts=[];            // 已插在靶上的鏢 {x,y,tone}（mm）
   let flights=[];          // 飛行中的鏢 {x,y,t0,local,tone}
@@ -107,7 +117,7 @@ function create(opts){
     boardCache=off;ctx.drawImage(off,0,0,W,W);
   }
   function swayOffset(now){
-    const t=now/1000,a=TUNING.SWAY_MM*K;
+    const t=now/1000,a=T.SWAY_MM*K;
     return {x:a*(.62*Math.sin(t*1.9)+.38*Math.sin(t*3.7+1.3)),y:a*(.58*Math.cos(t*1.5+.4)+.42*Math.sin(t*2.9+2.1))};
   }
   function drawDart(x,y,scale,alpha,tone){
@@ -128,11 +138,11 @@ function create(opts){
   function drawReticle(x,y){
     ctx.save();
     ctx.strokeStyle=pressed?'rgba(216,184,122,.95)':'rgba(127,211,214,.9)';ctx.lineWidth=1.4;
-    ctx.beginPath();ctx.arc(x,y,TUNING.SWAY_MM*K*.7+4,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.arc(x,y,T.SWAY_MM*K*.7+4,0,Math.PI*2);ctx.stroke();
     ctx.beginPath();ctx.moveTo(x-10,y);ctx.lineTo(x-3,y);ctx.moveTo(x+3,y);ctx.lineTo(x+10,y);ctx.moveTo(x,y-10);ctx.lineTo(x,y-3);ctx.moveTo(x,y+3);ctx.lineTo(x,y+10);ctx.stroke();
     drawPowerMeter(x,y);
     if(pressed&&liveP===null){   // 按住時提示：往上甩
-      const r=TUNING.SWAY_MM*K*.7+12,bob=Math.sin(performance.now()/160)*3;
+      const r=T.SWAY_MM*K*.7+12,bob=Math.sin(performance.now()/160)*3;
       ctx.fillStyle='rgba(216,184,122,.9)';
       for(let k=0;k<2;k++){const yy=y-r-k*9+bob;ctx.beginPath();ctx.moveTo(x,yy-7);ctx.lineTo(x-6,yy);ctx.lineTo(x+6,yy);ctx.closePath();ctx.globalAlpha=k?.45:.9;ctx.fill();}
     }
@@ -143,14 +153,14 @@ function create(opts){
   function drawPowerMeter(x,y){
     const show=pressed||(lastP!==null&&performance.now()-lastPAt<1400);
     if(!show)return;
-    const h=Math.max(70,W*.16),w=8,bx=Math.min(W-w-6,x+TUNING.SWAY_MM*K*.7+22),top=Math.max(6,y-h/2);
+    const h=Math.max(70,W*.16),w=8,bx=Math.min(W-w-6,x+T.SWAY_MM*K*.7+22),top=Math.max(6,y-h/2);
     ctx.save();
     const g=ctx.createLinearGradient(0,top,0,top+h);
     g.addColorStop(0,'rgba(229,154,143,.85)');g.addColorStop(.32,'rgba(216,184,122,.55)');
     g.addColorStop(.5,'rgba(127,211,214,.35)');g.addColorStop(1,'rgba(127,211,214,.15)');
     ctx.fillStyle='rgba(8,12,20,.7)';ctx.fillRect(bx-3,top-3,w+6,h+6);
     ctx.fillStyle=g;ctx.fillRect(bx,top,w,h);
-    const z0=pToY(TUNING.POWER_DEAD,top,h),z1=pToY(-TUNING.POWER_DEAD,top,h);
+    const z0=pToY(okBand(),top,h),z1=pToY(-okBand(),top,h);
     ctx.fillStyle='rgba(216,184,122,.95)';ctx.fillRect(bx-2,z0,w+4,Math.max(3,z1-z0));
     const p=liveP!==null?liveP:(pressed?-1:lastP);
     if(p!==null){
@@ -201,7 +211,7 @@ function create(opts){
   function flickStart(){
     const n=samples.length-1;let i=n;
     while(i>0&&samples[n].t-samples[i].t<30)i--;
-    while(i>0&&segSpeed(i)>=TUNING.AIM_SPEED)i--;
+    while(i>0&&segSpeed(i)>=T.AIM_SPEED)i--;
     return samples[i];
   }
   // 甩出速度：放手前 FLICK_WINDOW 毫秒內，取「往上」最快的一段（每段至少 16ms）
@@ -222,17 +232,18 @@ function create(opts){
     }
     return best;
   }
-  const FLICK_WINDOW_MS=()=>TUNING.FLICK_WINDOW;
+  const FLICK_WINDOW_MS=()=>T.FLICK_WINDOW;
   // 力道用比例（對數）計：同樣「差 20%」的手感，不論甩快甩慢，偏差一致
-  const powerOf=(up,ideal)=>up<=0?-1:Math.max(-1,Math.min(1.5,Math.log2(up/ideal)*TUNING.POWER_GAIN));
-  const lift=()=>isTouch?TUNING.TOUCH_LIFT:0;
+  const powerOf=(up,ideal)=>up<=0?-1:Math.max(-1,Math.min(1.5,T.POWER_CURVE==='linear'?(up-ideal)/ideal:Math.log2(up/ideal)*T.POWER_GAIN));
+  const okBand=()=>Math.max(T.POWER_DEAD,OK_BAND);
+  const lift=()=>isTouch?T.TOUCH_LIFT:0;
   cv.addEventListener('pointermove',ev=>{
     if(pointerId!==null&&ev.pointerId!==pointerId)return;
     isTouch=ev.pointerType!=='mouse';
     if(!pressed){if(!isTouch){const p=toBoard(ev);aim={x:p.x,y:p.y};}return;}
     const list=(typeof ev.getCoalescedEvents==='function'&&ev.getCoalescedEvents().length)?ev.getCoalescedEvents():[ev];
     let p;for(const e of list)p=pushSample(e);
-    if(segSpeed(samples.length-1)<TUNING.AIM_SPEED)aim={x:p.x,y:p.y-lift()};
+    if(segSpeed(samples.length-1)<T.AIM_SPEED)aim={x:p.x,y:p.y-lift()};
     else liveGauge();
   });
   cv.addEventListener('pointerleave',()=>{if(!pressed)aim=null;});
@@ -253,15 +264,15 @@ function create(opts){
     if(flights.length||!canThrow()||!aim){samples=[];return;}
     const v=flickVelocity(),st=flickStart();samples=[];hideLive();
     if(st)aim={x:st.x,y:st.y-lift()};
-    const up=-v.vy,ideal=isTouch?TUNING.IDEAL_TOUCH:TUNING.IDEAL_MOUSE;
-    if(up<TUNING.MIN_SPEED){verdict('沒有擲出：按住後<b>往上快速一甩</b>，邊甩邊放手。');if(isTouch)aim=null;return;}
+    const up=-v.vy,ideal=isTouch?T.IDEAL_TOUCH:T.IDEAL_MOUSE;
+    if(up<T.MIN_SPEED){verdict('沒有擲出：按住後<b>往上快速一甩</b>，邊甩邊放手。');if(isTouch)aim=null;return;}
     const now=performance.now(),o=swayOffset(now);
     const power=powerOf(up,ideal);
     const theta=Math.atan2(v.vx,up);
     const dead=(e,d)=>Math.abs(e)<=d?0:e-Math.sign(e)*d;   // 完美區內不偏移
-    const pEff=dead(power,TUNING.POWER_DEAD),tEff=dead(theta,TUNING.ANGLE_DEAD*Math.PI/180);
-    const px=aim.x+o.x+Math.tan(Math.max(-1,Math.min(1,tEff)))*TUNING.ANGLE_MM*K+gauss()*TUNING.NOISE_MM*K;
-    const py=aim.y+o.y-pEff*TUNING.POWER_MM*K+gauss()*TUNING.NOISE_MM*K;
+    const pEff=dead(power,T.POWER_DEAD),tEff=dead(theta,T.ANGLE_DEAD*Math.PI/180);
+    const px=aim.x+o.x+Math.tan(Math.max(-1,Math.min(1,tEff)))*T.ANGLE_MM*K+gauss()*T.NOISE_MM*K;
+    const py=aim.y+o.y-pEff*T.POWER_MM*K+gauss()*T.NOISE_MM*K;
     showCoach(power,theta);lastP=power;lastPAt=now;
     flights.push({x:(px-C)/K,y:(py-C)/K,t0:now,local:true,tone:opts.localTone||'crys'});
     if(isTouch)aim=null;
@@ -275,13 +286,13 @@ function create(opts){
     hist.push(power);if(hist.length>6)hist.shift();
     renderGauge();
     const pc=Math.round(power*100),deg=Math.round(theta*180/Math.PI);
-    const pw=Math.abs(pc)<=Math.round(TUNING.POWER_DEAD*100)?'<b>剛好</b>':pc<0?`偏輕 ${-pc}%（落低）`:`偏重 ${pc}%（飛高）`;
+    const pw=Math.abs(pc)<=Math.round(okBand()*100)?'<b>剛好</b>':pc<0?`偏輕 ${-pc}%（落低）`:`偏重 ${pc}%（飛高）`;
     const dr=Math.abs(deg)<=2?'<b>筆直</b>':deg<0?`偏左 ${-deg}°`:`偏右 ${deg}°`;
     verdict(`力道 ${pw}　·　方向 ${dr}`);
   }
   // 甩的當下即時顯示力道（力道條上的亮點）
   function liveGauge(){
-    const v=flickVelocity(samples),ideal=isTouch?TUNING.IDEAL_TOUCH:TUNING.IDEAL_MOUSE;
+    const v=flickVelocity(samples),ideal=isTouch?T.IDEAL_TOUCH:T.IDEAL_MOUSE;
     const p=powerOf(-v.vy,ideal);
     liveP=p;const g=opts.gaugeEl;if(!g)return;
     let m=g.querySelector('.live');if(!m){m=document.createElement('span');m.className='mk live';g.appendChild(m);}
@@ -316,9 +327,16 @@ function create(opts){
     // 遠端（對手）的一鏢：播放飛行動畫後插上靶
     throwRemote(x,y,tone,cb){flights.push({x:+x,y:+y,t0:performance.now(),local:false,tone,cb});},
     resetCoach(){hist=[];renderGauge();verdict('按住瞄準，往上甩出放手。');},
-    get dartCount(){return darts.length;}
+    get dartCount(){return darts.length;},
+    // 切換難度（只影響之後的鏢）；力道條的金色區隨之變窄或變寬
+    setDifficulty(name){
+      for(const k of Object.keys(DIFFICULTY.hard))T[k]=TUNING[k];
+      Object.assign(T,DIFFICULTY[name]||{});
+      if(opts.gaugeEl)opts.gaugeEl.classList.toggle('hard',name==='hard');
+    },
+    get difficulty(){return T.POWER_DEAD===0?'hard':'normal';}
   };
 }
 
-window.CrystalDarts={create,hitTestMM,pts,label,esc,TUNING};
+window.CrystalDarts={create,hitTestMM,pts,label,esc,TUNING,DIFFICULTY};
 })();
