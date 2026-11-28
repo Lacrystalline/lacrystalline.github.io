@@ -327,7 +327,7 @@ async function notify(kind){
   const res=await fetch(NOTIFY_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY},
     body:JSON.stringify({match_id:M.id,view_token:M.view,kind})});
   const data=await res.json().catch(()=>({}));
-  if(!res.ok||data.ok===false)throw new Error(data.error||('通知失敗 '+res.status));
+  if(!res.ok||data.ok===false){const er=data.error;throw new Error((er&&typeof er==='object')?(er.message||JSON.stringify(er)):(er||('通知失敗 '+res.status)));}
   return data;
 }
 function avatarHtml(name,path){
